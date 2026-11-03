@@ -21,21 +21,50 @@ const ALLOWED_ORIGINS = new Set([
   'https://sigmetas-api-dpcan.onrender.com'
 ]);
 const ALLOWED_FIELDS = new Set([
-  'r', 'd', 'e', 't', 'cat', 'p', 's', 'i', 'tp', 'cod', 'ip', 'ie',
+  'r', 'd', 'e', 't', 'cat', 'p', 's', 'i', 'tp', 'cod', 'execCode', 'ip', 'ie',
   'dp', 'tpr', 'st', 'cp', 'md', 'c12', 'cma', 'sa', 'cu4', 'sar', 'pr', 'req'
 ]);
 
 function extractInitialDataset(html) {
-  html = html.replace(/\r\n/g, '\n');
   const startMarker = 'var RAW = ';
-  const endMarker = ';\nvar DATA=RAW.map';
   const start = html.indexOf(startMarker);
-  const end = html.indexOf(endMarker, start);
-  if (start === -1 || end === -1) {
+  if (start === -1) {
     throw new Error('No se encontró el conjunto inicial RAW en index.html.');
   }
 
-  const records = JSON.parse(html.slice(start + startMarker.length, end));
+  let jsonStart = start + startMarker.length;
+  while (/\s/.test(html[jsonStart] || '')) jsonStart += 1;
+  if (html[jsonStart] !== '[') {
+    throw new Error('No se encontró el conjunto inicial RAW en index.html.');
+  }
+
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  let end = -1;
+  for (let index = jsonStart; index < html.length; index += 1) {
+    const character = html[index];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (character === '\\') escaped = true;
+      else if (character === '"') inString = false;
+      continue;
+    }
+    if (character === '"') inString = true;
+    else if (character === '[') depth += 1;
+    else if (character === ']') {
+      depth -= 1;
+      if (depth === 0) {
+        end = index + 1;
+        break;
+      }
+    }
+  }
+  if (end === -1) {
+    throw new Error('No se encontró el conjunto inicial RAW en index.html.');
+  }
+
+  const records = JSON.parse(html.slice(jsonStart, end));
   validateRecords(records);
   return records;
 }

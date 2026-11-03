@@ -23,13 +23,21 @@ test('el código JavaScript del tablero tiene sintaxis válida', () => {
 test('extrae los datos base del tablero para inicializar una base vacía', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   const records = extractInitialDataset(html);
-  assert.ok(records.length > 0);
+  assert.equal(records.length, 1278);
   assert.ok(records.every((record) => typeof record === 'object' && !Array.isArray(record)));
+  assert.ok(records.some((record) => record.execCode));
+  assert.equal(new Set(records.filter((record) => record.ip === 'Sí').map((record) => record.cod)).size, 56);
+});
+
+test('extrae RAW aunque el arreglo incluya corchetes dentro de cadenas', () => {
+  const records = extractInitialDataset('var RAW = [{"p":"producto ] infantil"}];\nvar helper = true;');
+  assert.deepEqual(records, [{ p: 'producto ] infantil' }]);
 });
 
 test('rechaza filas con campos desconocidos y datos no finitos', () => {
   assert.throws(() => validateRecords([{ p: 'Producto', arbitrary: 'valor' }]), /columna no permitida/);
   assert.throws(() => validateRecords([{ st: Number.POSITIVE_INFINITY }]), /debe ser finito/);
+  assert.doesNotThrow(() => validateRecords([{ execCode: '6216', p: 'Producto infantil' }]));
 });
 
 test('la contraseña se guarda como hash scrypt con sal y se verifica correctamente', async () => {
