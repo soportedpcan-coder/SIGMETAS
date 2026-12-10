@@ -621,7 +621,11 @@ function setCutDate(cutDate){
   var intro=document.querySelector('.cancer-intro');
   if(intro)intro.innerHTML=intro.innerHTML.replace(/Corte al [^·]+/, 'Corte al '+cutDate);
 }
-function getCutDateFromRows(rows){
+function getCutDateFromFileName(fileName,rows){
+  var nameMatch=String(fileName||'').match(/(?:^|[^0-9])(\d{2})(\d{2})(\d{4})(?:[^0-9]|$)/);
+  if(nameMatch){
+    return nameMatch[1]+'/'+nameMatch[2]+'/'+nameMatch[3];
+  }
   var latest=null;
   rows.forEach(function(row){
     var value=row['FECHA REPORTE'];
@@ -1967,7 +1971,7 @@ document.getElementById('file').addEventListener('change',function(ev){
     if(arr.length && ('LISTA DE PRODUCTOS' in arr[0])){
       arr=arr.filter(function(o){return (''+(o['LISTA DE PRODUCTOS']||'')).trim().toUpperCase()==='PREVENCION DE CANCER';});
     }
-    var uploadedCutDate=getCutDateFromRows(arr);
+    var uploadedCutDate=getCutDateFromFileName(file.name,arr);
     if(uploadedCutDate)setCutDate(uploadedCutDate);
     renderCancerReport(buildCancerReport(wb,arr));
     // detect whether quantitative columns are present
