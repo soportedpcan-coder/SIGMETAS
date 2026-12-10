@@ -183,9 +183,11 @@ async function initializeDatabase(pool, initialRecords, uploadPassword) {
       records JSONB NOT NULL CHECK (jsonb_typeof(records) = 'array'),
       has_qty BOOLEAN NOT NULL,
       source_name TEXT NOT NULL,
+      cut_date TEXT,
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `);
+  await pool.query('ALTER TABLE sigmetas_dataset ADD COLUMN IF NOT EXISTS cut_date TEXT');
   await pool.query(
     `INSERT INTO sigmetas_dataset (id, records, has_qty, source_name)
      VALUES (1, $1::jsonb, TRUE, $2)
@@ -255,7 +257,7 @@ function createServer({ pool }) {
 
       if (pathname === '/api/data' && request.method === 'GET') {
         const result = await pool.query(
-          'SELECT records, has_qty, source_name, updated_at FROM sigmetas_dataset WHERE id = 1'
+          'SELECT records, has_qty, source_name, cut_date, updated_at FROM sigmetas_dataset WHERE id = 1'
         );
         if (!result.rows.length) {
           sendJson(response, 503, { error: 'Los datos iniciales aún no están disponibles.' });
@@ -266,6 +268,7 @@ function createServer({ pool }) {
           records: row.records,
           hasQty: row.has_qty,
           sourceName: row.source_name,
+          cutDate: row.cut_date,
           updatedAt: row.updated_at
         });
         return;
@@ -309,16 +312,21 @@ function createServer({ pool }) {
           sendJson(response, 400, { error: 'El nombre del archivo no es válido.' });
           return;
         }
+        if (typeof body.cutDate !== 'string' || !/^(?:0?[1-9]|[12]\d|3[01])\/(?:0?[1-9]|1[0-2])\/\d{4}$/.test(body.cutDate)) {
+          sendJson(response, 400, { error: 'La fecha de corte no es válida.' });
+          return;
+        }
         const result = await pool.query(
-          `INSERT INTO sigmetas_dataset (id, records, has_qty, source_name, updated_at)
-           VALUES (1, $1::jsonb, $2, $3, NOW())
+          `INSERT INTO sigmetas_dataset (id, records, has_qty, source_name, cut_date, updated_at)
+           VALUES (1, $1::jsonb, $2, $3, $4, NOW())
            ON CONFLICT (id) DO UPDATE
            SET records = EXCLUDED.records,
                has_qty = EXCLUDED.has_qty,
                source_name = EXCLUDED.source_name,
+               cut_date = EXCLUDED.cut_date,
                updated_at = EXCLUDED.updated_at
            RETURNING updated_at`,
-          [JSON.stringify(body.records), body.hasQty, body.sourceName.trim()]
+          [JSON.stringify(body.records), body.hasQty, body.sourceName.trim(), body.cutDate]
         );
         sendJson(response, 200, { updatedAt: result.rows[0].updated_at });
         return;

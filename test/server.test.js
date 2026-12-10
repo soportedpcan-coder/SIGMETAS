@@ -76,6 +76,7 @@ test('la API permite leer datos y solo los reemplaza con la clave correcta', asy
     records: [{ p: 'Producto inicial', i: 'Normostock' }],
     has_qty: true,
     source_name: 'Inicial',
+    cut_date: '13/10/2026',
     updated_at: '2026-10-20T12:00:00.000Z'
   };
   const pool = {
@@ -89,6 +90,7 @@ test('la API permite leer datos y solo los reemplaza con la clave correcta', asy
           records: JSON.parse(params[0]),
           has_qty: params[1],
           source_name: params[2],
+          cut_date: params[3],
           updated_at: '2026-10-20T12:30:00.000Z'
         };
         return { rows: [{ updated_at: dataset.updated_at }] };
@@ -111,7 +113,7 @@ test('la API permite leer datos y solo los reemplaza con la clave correcta', asy
   const unauthorizedResponse = await fetch(url, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', 'X-Upload-Password': 'clave-incorrecta' },
-    body: JSON.stringify({ records: [{ p: 'No autorizado' }], hasQty: false, sourceName: 'No autorizado' })
+    body: JSON.stringify({ records: [{ p: 'No autorizado' }], hasQty: false, sourceName: 'No autorizado', cutDate: '30/11/2026' })
   });
   assert.equal(unauthorizedResponse.status, 401);
   assert.equal(dataset.records[0].p, 'Producto inicial');
@@ -119,7 +121,7 @@ test('la API permite leer datos y solo los reemplaza con la clave correcta', asy
   const savedResponse = await fetch(url, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', 'X-Upload-Password': 'DPCAN_SUPORT' },
-    body: JSON.stringify({ records: [{ p: 'Producto nuevo' }], hasQty: false, sourceName: 'reporte.xlsx' })
+    body: JSON.stringify({ records: [{ p: 'Producto nuevo' }], hasQty: false, sourceName: 'reporte.xlsx', cutDate: '30/11/2026' })
   });
   assert.equal(savedResponse.status, 200);
   assert.equal(dataset.records[0].p, 'Producto nuevo');

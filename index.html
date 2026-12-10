@@ -372,7 +372,7 @@
     <div class="brand">
       <h1>Disponibilidad de productos de prevención de cáncer</h1>
       <span class="sub">Consulte la situación de stock, consumo y proyección de agotamiento en establecimientos de salud.</span>
-      <span class="tag">PREVENCIÓN DE CÁNCER · corte de datos al 13/10/2026</span>
+      <span class="tag" id="dataCutTag">PREVENCIÓN DE CÁNCER · corte de datos al 13/10/2026</span>
     </div>
     <div class="uploadbox">
       <label for="file">Cargar otro Excel</label>
@@ -597,6 +597,45 @@ var FILT={r:'',d:'',e:'',p:'',t:'',cat:'',s:'',i:'',ip:'',ie:'',dp:'',tpr:'',q:'
 var sortKey='i', sortDir=1, curDim='d', dimView='stack', selRow=null, rpView='proj', hideInd={};
 var HAS_QTY=true; /* MAESTRO precargado incluye stock/CPMA; se recalcula al subir un archivo */
 var API_BASE=window.location.hostname==='sigmetas-1.onrender.com'?'https://sigmetas-api-dpcan.onrender.com':'';
+var DATA_CUT_DATE='13/10/2026';
+function formatCutDate(value){
+  var date=null;
+  if(value instanceof Date)date=value;
+  else if(typeof value==='number')date=new Date(Date.UTC(1899,11,30)+value*86400000);
+  else if(typeof value==='string'){
+    var match=value.trim().match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+    if(match)date=new Date(Number(match[3]),Number(match[2])-1,Number(match[1]));
+  }
+  if(!date||isNaN(date.getTime()))return '';
+  var day=String(date.getDate()).padStart(2,'0');
+  var month=String(date.getMonth()+1).padStart(2,'0');
+  return day+'/'+month+'/'+date.getFullYear();
+}
+function setCutDate(cutDate){
+  if(!cutDate)return;
+  DATA_CUT_DATE=cutDate;
+  var tag=document.getElementById('dataCutTag');
+  if(tag)tag.textContent='PREVENCIÓN DE CÁNCER · corte de datos al '+cutDate;
+  var slideDate=document.getElementById('cancerSlideDate');
+  if(slideDate)slideDate.textContent='Corte al '+cutDate;
+  var intro=document.querySelector('.cancer-intro');
+  if(intro)intro.innerHTML=intro.innerHTML.replace(/Corte al [^·]+/, 'Corte al '+cutDate);
+}
+function getCutDateFromRows(rows){
+  var latest=null;
+  rows.forEach(function(row){
+    var value=row['FECHA REPORTE'];
+    var date=null;
+    if(value instanceof Date)date=value;
+    else if(typeof value==='number')date=new Date(Date.UTC(1899,11,30)+value*86400000);
+    else if(typeof value==='string'){
+      var match=value.trim().match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+      if(match)date=new Date(Number(match[3]),Number(match[2])-1,Number(match[1]));
+    }
+    if(date&&!isNaN(date.getTime())&&(!latest||date>latest))latest=date;
+  });
+  return formatCutDate(latest);
+}
 function setSyncStatus(message){
   document.getElementById('fname').textContent=message;
 }
@@ -618,6 +657,7 @@ function loadSharedDataset(){
       }
       DATA=saved.records.map(normalizeIndicator);
       HAS_QTY=!!saved.hasQty;
+      setCutDate(saved.cutDate||DATA_CUT_DATE);
       setSyncStatus('Datos compartidos · '+(saved.sourceName||'Excel guardado')+' · actualización: '+formatUpdatedAt(saved.updatedAt));
       return true;
     })
@@ -627,7 +667,7 @@ function loadSharedDataset(){
       return false;
     });
 }
-function saveSharedDataset(records,hasQty,sourceName){
+function saveSharedDataset(records,hasQty,sourceName,cutDate){
   var key=window.prompt('Ingrese la clave de responsable para guardar este Excel en Neon:');
   if(!key){
     setSyncStatus('Carga cancelada; los datos compartidos no fueron modificados.');
@@ -637,7 +677,7 @@ function saveSharedDataset(records,hasQty,sourceName){
   return fetch(API_BASE+'/api/data',{
     method:'PUT',
     headers:{'Content-Type':'application/json','X-Upload-Password':key},
-    body:JSON.stringify({records:records,hasQty:hasQty,sourceName:sourceName})
+    body:JSON.stringify({records:records,hasQty:hasQty,sourceName:sourceName,cutDate:cutDate||DATA_CUT_DATE})
   })
     .then(function(response){
       if(response.status===401)throw new Error('Clave de responsable incorrecta.');
@@ -1329,7 +1369,7 @@ function renderCancerReport(report){
   medicationRows.replaceChildren();
   medicationSlideLegend.replaceChildren();medicationDonut.replaceChildren();medicationAxis.replaceChildren();
   document.getElementById('cancerMedicationSlideCount').textContent=
-    fint(report.products.length)+' medicamentos · corte al 13/10/2026';
+    fint(report.products.length)+' medicamentos · corte al '+DATA_CUT_DATE;
   var medicationGroups=[
     {name:'Sobrestock',color:'#4387eb'},
     {name:'Normostock',color:'#a777d9'},
@@ -1927,6 +1967,8 @@ document.getElementById('file').addEventListener('change',function(ev){
     if(arr.length && ('LISTA DE PRODUCTOS' in arr[0])){
       arr=arr.filter(function(o){return (''+(o['LISTA DE PRODUCTOS']||'')).trim().toUpperCase()==='PREVENCION DE CANCER';});
     }
+    var uploadedCutDate=getCutDateFromRows(arr);
+    if(uploadedCutDate)setCutDate(uploadedCutDate);
     renderCancerReport(buildCancerReport(wb,arr));
     // detect whether quantitative columns are present
     HAS_QTY = arr.length>0 && ('STOCK' in arr[0]) && (('CPMA_SIN_DECIMALES' in arr[0])||('CPMA' in arr[0]));
@@ -1978,7 +2020,7 @@ document.getElementById('file').addEventListener('change',function(ev){
     document.getElementById('rpName').textContent='';
     applyQtyMode();
     buildControls(); render();
-    if(location.protocol!=='file:')saveSharedDataset(DATA,HAS_QTY,file.name);
+    if(location.protocol!=='file:')saveSharedDataset(DATA,HAS_QTY,file.name,uploadedCutDate);
   };
   rd.readAsArrayBuffer(file);
 });
