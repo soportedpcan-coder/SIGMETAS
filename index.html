@@ -640,6 +640,9 @@ function getCutDateFromFileName(fileName,rows){
   });
   return formatCutDate(latest);
 }
+function correctedIndicator(row){
+  return row['INDICADOR_CORREGIDO']||row['INDICADOR CORREGIDO']||row['INDICADOR']||row.i||'';
+}
 function setSyncStatus(message){
   document.getElementById('fname').textContent=message;
 }
@@ -1216,7 +1219,7 @@ function buildCancerReport(wb,sourceRows){
       stock:isFinite(n)?n:null,
       previousStock:isFinite(prevStock)?prevStock:null,
       months:isFinite(coverage)&&coverage>=0?coverage:null,
-      indicator:(''+(row['INDICADOR CORREGIDO']||row['INDICADOR']||row.i||'')).trim()
+      indicator:(''+correctedIndicator(row)).trim()
     };
   });
   products.forEach(function(p){
@@ -2010,7 +2013,7 @@ document.getElementById('file').addEventListener('change',function(ev){
       var md=nf(o['MED']); if(md!=null&&(md<0||md>=1000))md=(st!=null&&cp&&cp>0)?st/cp:null; else if(md==null&&st!=null&&cp&&cp>0)md=st/cp;
       var codn=nf(o['CODMED___s']);
       return {r:t(o['MREG']),d:t(o['DIRESA']),e:t(o['IPRESS']),t:t(o['TIPO_REPORTANTE']),cat:t(o['CATEGORIA']),
-        p:t(o['PRODUCTOS']),s:t(o['ESTRATEGIC.']),i:t(o['INDICADOR CORREGIDO']||o['INDICADOR']),tp:productType(o),cod:codn!=null?(''+Math.round(codn)):'',
+        p:t(o['PRODUCTOS']),s:t(o['ESTRATEGIC.']),i:correctedIndicator(o),tp:productType(o),cod:codn!=null?(''+Math.round(codn)):'',
         ip:inf(o['INFANTIL _PRODUCTO']),ie:inf(o['INFANTIL_EJECUTORA']),
         dp:descProd(o),tpr:tipoProd(o),
         st:rn(st),cp:rn(cp),md:md!=null?Math.round(md*100)/100:null,c12:rn(nf(o['CONSUMO ACUM 12 meses'])),

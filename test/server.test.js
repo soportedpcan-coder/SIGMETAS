@@ -20,6 +20,16 @@ test('el código JavaScript del tablero tiene sintaxis válida', () => {
   assert.doesNotThrow(() => new Function(script[1]));
 });
 
+test('prioriza INDICADOR_CORREGIDO y conserva los nombres de columna anteriores', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const helper = html.match(/function correctedIndicator\(row\)\s*\{[\s\S]*?\n\}/);
+  assert.ok(helper);
+  const correctedIndicator = new Function(`${helper[0]}; return correctedIndicator;`)();
+  assert.equal(correctedIndicator({ INDICADOR_CORREGIDO: 'Substock', INDICADOR: 'Normostock' }), 'Substock');
+  assert.equal(correctedIndicator({ 'INDICADOR CORREGIDO': 'Desabastecido', INDICADOR: 'Normostock' }), 'Desabastecido');
+  assert.equal(correctedIndicator({ INDICADOR: 'Sobrestock' }), 'Sobrestock');
+});
+
 test('extrae los datos base del tablero para inicializar una base vacía', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   const records = extractInitialDataset(html);
